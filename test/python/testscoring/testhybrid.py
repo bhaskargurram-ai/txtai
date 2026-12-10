@@ -50,3 +50,27 @@ class TestHybrid(unittest.TestCase):
         self.assertAlmostEqual(scores["a"], 1 / (1 + math.exp(-math.sqrt(2) / 2)))
         self.assertAlmostEqual(scores["b"], 1 / (1 + math.exp(0.5)))
         self.assertAlmostEqual(scores["c"], 1 / (1 + math.exp(-0.5 * math.log(0.55 / 0.45))))
+
+    def testReciprocalRankFusion(self):
+        """
+        Test that unnormalized scores are fused with weight / (k + rank), k = 60
+        """
+
+        scoring = ScoringFactory.create({"method": "bm25", "terms": True})
+        fusion = Hybrid(scoring)
+        self.assertEqual(fusion.method, fusion.rrf)
+
+        dense = [("a", 0.9), ("b", 0.8), ("c", 0.7), ("d", 0.6)]
+        sparse = [("e", 12.0), ("b", 11.0), ("c", 10.0), ("f", 9.0)]
+        results = fusion((dense, sparse), [0.5, 0.5], 4)
+
+        # Results found by both indexes rank first
+        self.assertEqual([uid for uid, _ in results], ["b", "c", "a", "e"])
+        scores = dict(results)
+        self.assertAlmostEqual(scores["b"], 0.5 / 62 + 0.5 / 62)
+        self.assertAlmostEqual(scores["c"], 0.5 / 63 + 0.5 / 63)
+        self.assertAlmostEqual(scores["a"], 0.5 / 61)
+        self.assertAlmostEqual(scores["e"], 0.5 / 61)
+
+        # Zero weight ignores that index
+        self.assertEqual(fusion((dense, sparse), [0.0, 1.0], 2), [("e", 1 / 61), ("b", 1 / 62)])

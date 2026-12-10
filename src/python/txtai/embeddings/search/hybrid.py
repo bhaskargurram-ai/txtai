@@ -16,6 +16,9 @@ class Hybrid:
       - Reciprocal Rank Fusion (RRF) for unnormalized scores
     """
 
+    # Reciprocal Rank Fusion constant k (Cormack, Clarke and Buettcher, 2009)
+    RRFK = 60
+
     def __init__(self, scoring):
         """
         Creates a new Hybrid instance.
@@ -85,7 +88,9 @@ class Hybrid:
 
     def rrf(self, vectors, weights, limit):
         """
-        Reciprocal Rank Fusion for unnormalized scores.
+        Reciprocal Rank Fusion for unnormalized scores. Each result scores weight / (k + rank) per vector, with k = 60.
+
+        Reference: Cormack, Clarke and Buettcher. "Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods" (SIGIR 2009)
 
         Args:
             vectors: tuple of (dense_results, sparse_results)
@@ -101,7 +106,7 @@ class Hybrid:
             for r, (uid, _) in enumerate(scores if weights[v] > 0 else []):
                 if uid not in uids:
                     uids[uid] = 0.0
-                uids[uid] += (1.0 / (r + 1)) * weights[v]
+                uids[uid] += (1.0 / (Hybrid.RRFK + r + 1)) * weights[v]
 
         return sorted(uids.items(), key=lambda x: x[1], reverse=True)[:limit]
 
